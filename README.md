@@ -2,7 +2,7 @@
 
 **Q-learning ve genişlik öncelikli aramayla çalışan robot süpürge simülasyonu**
 
-[Tarayıcıda dene](https://ibrahimguven.vercel.app/miso.html) · [Çevrimdışı sürüm](Miso.html)
+[Tarayıcıda dene](https://ibrahimguven-alt.github.io/miso-robot-vacuum/Miso.html) · [Çevrimdışı sürüm](Miso.html)
 
 Miso dört komşusunu algılayarak evin haritasını çıkarır. Her turda zemin yeniden kirlenir, harita ve öğrenilen Q değerleri korunur. Python 16 turu önceden hesaplar. Tarayıcıdaki oynatıcı adımları, seçim öncesindeki Q değerlerini, çarpmaları ve puanları gösterir.
 
