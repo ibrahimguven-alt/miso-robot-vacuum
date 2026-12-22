@@ -1,0 +1,163 @@
+<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Miso • Robot süpürge</title>
+<style>
+*{box-sizing:border-box}body{background:#f6f5ef;color:#203832;font:15px 'Segoe UI',Arial,sans-serif;margin:0}
+main{width:min(1150px,95vw,150vh);margin:3vh auto}header,.row,footer,nav{display:flex;align-items:center;gap:10px}
+header{margin-bottom:18px}strong{font-size:30px;letter-spacing:-1.4px}header span{border-left:1px solid #ccd7d1;padding-left:16px;margin-left:6px}em{font: bold 12px monospace;color:#176254;background:#d6eee3;padding:8px 14px;border-radius:20px;margin-left:auto}
+section{display:grid;grid-template-columns:1fr 296px;gap:20px}canvas{display:block;width:100%;border-radius:17px}
+aside,article{background:white;border:1px solid #dedfd7;border-radius:20px;padding:16px}article{min-width:0;display:flex;flex-direction:column;justify-content:center}
+aside{display:flex;flex-direction:column;justify-content:space-between;gap:12px;padding:22px}
+.row{justify-content:space-between}small,label{font-size:12px;font-weight:600;color:#60716a}h2{margin:4px 0;font-size:28px}hr{width:100%;border:0;border-top:1px solid #e5eae6;margin:0}
+progress{width:100%;height:9px;border:0;appearance:none;margin:7px 0;background:#edf0eb;border-radius:20px;overflow:hidden}progress::-webkit-progress-bar{background:#edf0eb}progress::-webkit-progress-value{background:#24ae89}#map::-webkit-progress-value{background:#8295dd}
+button,select{border:none;border-radius:10px;background:#edf1ec;padding:10px 13px;color:inherit;font:600 14px inherit;font-weight:bold;cursor:pointer}
+button:hover,select:hover{filter:brightness(.93)}#play{background:#12594e;color:white;min-width:116px}nav{margin-top:15px;flex-wrap:wrap}input{accent-color:#167862;min-width:60px;flex:1}
+#qs{display:flex;gap:5px;margin:9px 0}#qs div{background:#eff2ef;flex:1;text-align:center;font:bold 13px monospace;border-radius:9px;padding:7px 0}#qs b{display:block;font-size:20px;margin-bottom:4px}
+#qs .active{background:#174e45;color:white}#mode{font-size:17px;font-weight:700}#pts{font-weight:bold;color:#117c61}#bars{display:flex;height:52px;gap:4px;align-items:end;margin:9px 0}#bars button{flex:1;background:#c8ded6;border-radius:4px 4px 1px 1px;padding:0}
+footer{margin:14px 2px;color:#65736d;font-size:13px;flex-wrap:wrap}details{margin-left:auto}summary{cursor:pointer;font-weight:600}p{line-height:1.6;max-width:720px}
+@media(max-width:920px){section{grid-template-columns:1fr}main{width:96vw}header span{font-size:12px}article{padding:9px}aside{padding:16px}em{font-size:10px}nav{gap:5px}}
+</style>
+<main><header><svg width="42" height="42" viewBox="0 0 42 42"><rect width="42" height="42" rx="14" fill="#174e45"/><circle cx="21" cy="21" r="14" fill="#fff"/><rect x="11" y="14" width="20" height="11" rx="5" fill="#174e45"/><path stroke="#83f5ce" stroke-width="3" d="M17 18v4m8-4v4"/></svg><strong>Miso</strong><span>Robot süpürge simülasyonu</span><em>Q-LEARNING</em></header>
+<section><article><canvas width="1536" height="1024" id="scene"></canvas>
+<nav><button id="play">Ⅱ　Duraklat</button><button id="step" title="Bir adım">▸|</button><input type="range" id="seek" min="0" value="0" aria-label="Adım"><select id="speed"><option>0.5×</option><option selected>1×</option><option>2×</option><option>5×</option><option>10×</option></select><button id="reset">↺ Baştan</button></nav></article>
+<aside><div class="row"><b>Temizlik turu</b><select id="episode"></select></div>
+<div><div class="row"><small>TEMİZLENEN ALAN</small><small id="cells"></small></div><h2 id="pct"></h2><progress id="clean"></progress><div class="row"><small>Harita bilgisi</small><b id="found"></b></div><progress id="map"></progress></div>
+<div class="row"><div><small>Adım</small><h2 id="steps"></h2></div><div><small>Çarpma</small><h2 id="hits"></h2></div><div><small>Ödül</small><h2 id="score"></h2></div></div>
+<hr><div><div class="row"><span id="mode"></span><span id="pts"></span></div><div id="qs"></div><small id="update"></small></div>
+<hr><div><div class="row"><b>Tur başına adım</b><small>Azı daha iyi</small></div><div id="bars"></div><div class="row"><small id="first"></small><small id="last"></small></div></div>
+</aside></section>
+<footer><label><input type="checkbox" id="fog" checked> Keşfedilmemiş alanı karart</label><label><input type="checkbox" id="trail" checked> Rota</label>
+<details><summary>Nasıl öğreniyor?</summary><p>Python 16 turu önceden hesaplar. Çubuklara tıklayarak turları karşılaştırabilirsin. Her turda zemin yeniden kirlenir. Harita ve Q tablosu korunur. Miso dört komşusunu algılar. Durum, bu karelerin engel, temiz veya kirli oluşu ile son hareket yönünden oluşur.</p>
+<p>Oklar karar öncesi Q değerlerini gösterir. Miso en yüksek değeri seçer veya ε olasılıkla rastgele dener. Yeni kare +10, tekrar −1, çarpma −5. Q ← Q + α [ödül + γ max Q′ − Q]. Temizlik bittiğinde gelecek değer sıfırdır.</p>
+<p>Komşularda kir kalmazsa veya dört deneme sonuç vermezse bilinen haritada en yakın kire genişlik öncelikli arama (BFS) ile gider. Dönüşte de BFS kullanır. İstasyona dönüş bonusu +15, dönüş adımları Q tablosunu değiştirmez. Boşluk oynatır veya durdurur. Sağ ok tek adım ilerletir.</p></details></footer></main>
+<script>
+const D=__DATA__, $=id=>document.getElementById(id), c=$('scene').getContext('2d')
+c.scale(2,2)
+function box(x,y,w,h,color,r=0){c.fillStyle=color;c.beginPath();c.roundRect(x,y,w,h,r);c.fill()}
+function dot(x,y,r,color){c.fillStyle=color;c.beginPath();c.arc(x,y,r,0,7);c.fill()}
+function tile(x,y,w,h,color,r=6){box(x,y+4,w,h,'#36252e33',r);box(x,y,w,h,color,r)}
+function plant(x,y){
+ dot(x,y+3,14,'#44342844');dot(x,y,13,'#fff3ce')
+ for(let i=0;i<9;i++){c.save();c.translate(x,y);c.rotate(i*2.4);c.beginPath();c.ellipse(0,i<6?-8:-4,5,i<6?10:7,0,0,7);c.fillStyle=['#287460','#509964','#88bc6b'][i%3];c.fill();c.restore()}
+}
+function item([kind,x,y,w,h]){
+ c.save();c.translate(x*32,y*32);w*=32;h*=32
+ let wood='#ae704d',light='#e9b883',cream='#fff4db',dark='#344054'
+ if(kind=='plant')plant(16,16)
+ else if(kind=='sofa'||kind=='chair'){
+ tile(0,0,w,h,'#236965',10)
+ for(let i=9;i<w-9;i+=58)box(i,12,Math.min(56,w-i-8),46,'#64b6a0',7)
+ box(2,1,w-4,17,'#399284',8)
+ for(let a of [0,w-11])box(a,7,11,51,'#489e90',6)
+ if(w>50){for(let a of [25,143]){c.save();c.translate(a,17);c.rotate(a==25?.25:-.3);tile(0,0,23,22,a==25?'#ffcb66':cream,5);c.restore()}}
+ }else if(kind=='bed'){
+ tile(0,0,w,h,wood,8);box(5,9,150,146,'#ffeed8',8)
+ for(let i of [14,86])tile(i,14,60,29,'#fffdf4',8)
+ tile(4,51,152,105,'#8495cc',7);box(4,47,152,24,'#b7c4eb',5)
+ for(let i=14;i<155;i+=16)box(i,77,3,74,'#99addd')
+ }else if(kind=='table'){
+ for(let a of [16,76])for(let b of [0,70])tile(a,b,36,26,'#99533d',7)
+ tile(0,16,w,64,wood,15);box(2,16,w-4,60,light,14)
+ for(let a of [23,104]){dot(a,46,14,cream);dot(a,46,10,'#d7dfd6')}
+ dot(64,46,17,'#fff3db');for(let i=0;i<5;i++)dot(64+8*Math.cos(i*1.3),46+8*Math.sin(i*1.3),6,i%2?'#d75438':'#f5a72e')
+ }else if(kind=='kitchen'||kind=='sink'){
+ tile(0,0,w,h,'#fff5df',3)
+ if(kind=='kitchen'){box(7,48,50,64,dark,5);for(let a of [20,44])for(let b of [65,94]){dot(a,b,10,'#738089');dot(a,b,7,'#212c39')}plant(30,155);box(5,3,54,33,'#abbcc2',4)}
+ else{box(9,3,65,26,'#91a9ae',6);box(14,6,54,19,'#bed3cf',5);box(38,17,6,15,dark,3)}
+ }else{
+ tile(0,0,w,h,wood);box(2,1,w-4,h-5,light,4)
+ if(kind=='tv'){box(8,8,13,h-16,dark,4);box(8,13,3,h-26,'#131c2d')}
+ if(kind=='night'){dot(16,15,12,'#ffce69');dot(16,15,9,cream)}
+ if(kind=='coffee'){plant(25,14);box(78,4,25,19,'#eb7655',2);box(81,6,19,3,cream);dot(112,18,6,cream)}
+ if(kind=='closet')for(let j=6;j<h;j+=32)box(6,j,3,16,wood)
+ if(kind=='book')for(let j=5;j<h-7;j+=8)box(4,j,19+j%6,6,[dark,'#cf6350',cream,'#569584'][j%7%4])
+ if(kind=='desk'){box(43,17,75,42,'#526676',5);box(40,47,81,10,dark,3);box(56,22,43,14,cream,3);plant(139,26);box(11,18,22,29,'#fff8e7')}
+ if(kind=='seat')box(0,0,w,h,'#476277',10)
+ }
+ c.restore()
+}
+const key=(x,y)=>x+24*y, blocked=new Set(D.walls.map(p=>key(...p)))
+for(let [_,x,y,w,h] of D.items)for(let i=x;i<x+w;i++)for(let j=y;j<y+h;j++)blocked.add(key(i,j))
+function room(){
+ for(let j=0;j<16;j++)for(let i=0;i<24;i++){
+ let x=i*32,y=j*32,k=i>=13?1:0
+ if(j>8&&!k){box(x,y,32,32,'#d3dcd3');box(x+1,y+1,30,30,(i+j)%2?'#e4ebe0':'#f4f4e8',2)}
+ else{box(x,y,32,32,k?'#eccfa8':'#f4d6aa')
+ for(let t=0;t<2;t++){box(x,y+t*16,32,1,'#81562c22');if((i+j+t)%3==0)box(x,y+t*16,1,16,'#81562c33');box(x+4,y+t*16+6,16,1,'#fffaeb42')}}
+ }
+ function rug(x,y,w,h,a,b){box(x,y,w,h,a,10);box(x+7,y+7,w-14,h-14,b,6);box(x+9,y+9,w-18,h-18,a,5)
+ for(let i=22;i<w-12;i+=28)for(let j=22;j<h-12;j+=28){c.save();c.translate(x+i,y+j);c.rotate(.785);box(-4,-4,8,8,b,1);c.restore()}}
+ rug(51,103,219,130,'#ce7156','#efac80');rug(477,63,230,133,'#e3ac72','#ffe0aa');rug(475,331,207,142,'#86ada7','#b7d2be')
+ for(let [x,y] of D.walls){box(x*32,y*32+5,32,32,'#36272744');box(x*32,y*32,32,32,'#364755');box(x*32,y*32+2,32,24,'#526674')}
+ D.items.forEach(item)
+ box(0,257,22,30,'#344054',5);box(4,262,4,19,'#61ffc4',2)
+}
+room()
+const bg=document.createElement('canvas');bg.width=1536;bg.height=1024;bg.getContext('2d').drawImage($('scene'),0,0)
+let e=0,n=0,playing=true,frames,frac=0,prev=performance.now(),lastDraw=''
+const modes={learn:'Q seçimi',explore:'Rastgele keşif',path:'Haritadan rota',dock:'İstasyona dönüş'}
+D.runs.forEach((r,i)=>{
+ $('episode').add(new Option((i+1)+' / '+D.runs.length,i))
+ let b=document.createElement('button');b.title='Tur '+(i+1)+' • '+r.frames.length+' adım';b.style.height=r.frames.length/Math.max(...D.runs.map(t=>t.frames.length))*100+'%';b.onclick=()=>start(i);$('bars').append(b)
+})
+function start(i){
+ e=i;frames=D.runs[e].frames;n=frac=0;$('episode').value=e;$('seek').max=frames.length
+ Array.from($('bars').children).forEach((b,j)=>b.style.background=j==e?'#158068':'#c8ded6')
+ $('first').textContent='İlk tur · '+D.runs[0].frames.length
+ $('last').textContent='Son tur · '+D.runs.at(-1).frames.length
+ run(true)
+}
+function run(v){playing=v;$('play').textContent=v?'Ⅱ　Duraklat':n==frames.length?'↻ Yeniden':'▶　Devam'}
+function toggle(){if(n==frames.length){start(e);return}run(!playing)}
+function jump(i){n=Math.min(frames.length,i);frac=0;run(false)}
+$('play').onclick=toggle;$('step').onclick=()=>jump(n+1);$('reset').onclick=()=>start(0)
+$('episode').onchange=ev=>start(+ev.target.value);$('seek').oninput=ev=>jump(+ev.target.value)
+onkeydown=ev=>{if(ev.target.tagName=='SELECT')return;if(ev.code=='Space'||ev.code=='ArrowRight'){ev.preventDefault();ev.code=='Space'?toggle():jump(n+1)}}
+function render(time){
+ let f=frames[Math.max(0,n-1)],end=n===frames.length
+ let [x,y,a,r,m,q,seen,cleaned,after]=f
+ if(!n){[x,y]=D.home;cleaned=1}
+ let clean=new Set([key(...D.home)]),known=new Set(),hits=0,sum=0
+ function scan(i,j){for(let [u,v] of [[i,j],[i+1,j],[i-1,j],[i,j+1],[i,j-1]])if(u>=0&&u<24&&v>=0&&v<16&&!blocked.has(key(u,v)))known.add(key(u,v))}
+ scan(...D.home)
+ for(let k=0;k<n;k++){let [i,j,_,v]=frames[k];clean.add(key(i,j));if(!e)scan(i,j);hits+=v==-5;sum+=v}
+ if(lastDraw!==e+'-'+n){
+ lastDraw=e+'-'+n
+ $('seek').value=n;$('steps').textContent=n;$('score').textContent=sum;$('hits').textContent=hits
+ $('cells').textContent=cleaned+' / '+D.total;$('pct').textContent='%'+Math.floor(100*cleaned/D.total)
+ $('clean').value=cleaned/D.total;$('map').value=e?1:known.size/D.total;$('found').textContent='%'+Math.floor($('map').value*100)
+ $('mode').textContent=end?'Tur tamamlandı':n?modes[m]:'İstasyonda'
+ $('pts').textContent=n?(r>0?'+':'')+r:'';$('pts').style.color=r<0?'#be5036':'#117c61'
+ $('qs').innerHTML=q.map((v,i)=>'<div class="'+(i==a&&n?'active':'')+'"><b>'+'↑→↓←'[i]+'</b>'+v.toFixed(1)+'</div>').join('')
+ $('update').textContent=(n&&m!='dock'?'Q '+q[a].toFixed(1)+' → '+after.toFixed(1):'α '+D.alpha+'   γ '+D.gamma)+'   ·   ε %'+D.runs[e].eps
+ }
+ c.drawImage(bg,0,0,768,512)
+ for(let j=0;j<16;j++)for(let i=0;i<24;i++){
+ let id=key(i,j),u=i*32,v=j*32
+ if(blocked.has(id))continue
+ if(!clean.has(id)){
+ let dx=u+10+id*13%12,dy=v+10+id*7%12
+ dot(dx,dy,2.4,'#74503499');dot(dx+5,dy-3,1.5,'#65423199');dot(dx-3,dy+5,1.2,'#70453799')
+ }else box(u,v,32,32,'#79ffcf42')
+ if(!e&&$('fog').checked&&!known.has(id))box(u,v,32,32,'#1a283b47')
+ }
+ if($('trail').checked){
+ c.beginPath();c.moveTo(16,272);for(let i=0;i<n;i++)c.lineTo(frames[i][0]*32+16,frames[i][1]*32+16)
+ c.strokeStyle='#08766399';c.lineWidth=2.5;c.setLineDash([3,6]);c.lineCap='round';c.stroke();c.setLineDash([])
+ }
+ let [tx,ty]=frames[n]||f,t=frac*frac*(3-2*frac)
+ c.save();c.translate(16+32*(x+(tx-x)*t),16+32*(y+(ty-y)*t))
+ let pulse=time%1400/1400
+ c.strokeStyle='rgba(0,170,135,'+(1-pulse)+')';c.lineWidth=2;c.beginPath();c.arc(0,0,17+24*pulse,0,7);c.stroke()
+ dot(1,3,16,'#1e24365c');dot(0,0,16,n&&r==-5?'#ee513a':'#193d41');dot(0,0,14,'#fcfff9')
+ c.rotate((frames[n]?.[2]??a)*Math.PI/2);box(-9,-11,18,7,'#163d45',4);dot(0,-7,2,'#48efc3');dot(0,4,6,'#bdd7d6');dot(0,3,4,'#fff')
+ c.restore()
+ if(end){box(201,221,366,70,'#153d37f5',15);c.fillStyle='white';c.font='bold 19px Arial';c.textAlign='center';c.fillText('Ev tertemiz! Miso istasyonda.',384,263)}
+}
+function tick(now){
+ if(playing){frac+=Math.min(100,now-prev)*parseFloat($('speed').value)/155
+ while(frac>=1&&n<frames.length){frac--;n++}
+ if(n==frames.length){frac=0;run(false)}}
+ prev=now;render(now);requestAnimationFrame(tick)
+}
+start(0);requestAnimationFrame(tick)
+</script></html>
